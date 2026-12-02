@@ -38,11 +38,18 @@ def extract_clip(path, start_seconds=0.0, flip=False):
             raise ValueError("Cannot decode video. Try an MP4 recording.")
         cap.set(cv2.CAP_PROP_POS_MSEC, start_seconds * 1000)
         with make_tracker() as tracker:
-            # Use the same capture length as the webcam path.
-            while len(sequence) < FRAMES:
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            if not np.isfinite(fps) or fps <= 0:
+                fps = 25
+            stride = max(1.0, fps * 2.4 / FRAMES)
+            frame_index = 0
+            while len(sequence) < FRAMES and frame_index < np.ceil(fps * 2.4):
                 ok, frame = cap.read()
                 if not ok:
                     break
+                frame_index += 1
+                if frame_index - 1 < round(len(sequence) * stride):
+                    continue
                 vector, preview, valid = process_frame(tracker, frame, flip)
                 sequence.append(vector)
                 tracked += int(valid)

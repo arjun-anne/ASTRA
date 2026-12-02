@@ -26,6 +26,8 @@ def render_result(ranked, threshold, margin, capture_id, speak, quality):
     if word == "Not recognized":
         if ranked[0]["word"] not in STARTER:
             st.warning("The top prediction was outside the ten practice signs. Try again.")
+        elif ranked[0].get("votes", 3) < 2:
+            st.warning("Different parts of the capture suggested different signs. Perform the sign once after the cue.")
         elif ranked[0]["score"] < threshold:
             st.warning("Model score below threshold. Repeat the sign with your hands in view.")
         else:
@@ -38,6 +40,9 @@ def render_result(ranked, threshold, margin, capture_id, speak, quality):
             st.session_state.spoken_capture = capture_id
         st.audio(audio_path.read_bytes(), format="audio/wav", autoplay=autoplay)
         st.caption("Press play to hear the word again or if automatic sound is blocked.")
+    with st.expander("What did the model see?"):
+        for item in ranked[:3]:
+            st.write(f"{display_word(item['word'])} · {item['score']:.1%}")
     st.caption(f"Top score {ranked[0]['score']:.1%} · Required {threshold:.1%} · Frames tracked {quality:.0%}")
 
 
@@ -52,9 +57,9 @@ with st.spinner("Loading pretrained model…"):
 with st.sidebar:
     st.header("Recognition settings")
     speak = st.toggle("Read recognized signs aloud", value=True)
-    threshold = st.slider("Minimum score with full tracking", 0.0, 1.0, 0.70, 0.05)
+    threshold = st.slider("Minimum score with full tracking", 0.0, 1.0, 0.45, 0.05)
     margin = st.slider("Minimum gap between first and second choice", 0.0, 0.9, 0.15, 0.05)
-    st.caption("Partial tracking raises the required score by up to 15 percentage points. Scores are uncalibrated.")
+    st.caption("Partial tracking raises the required score by up to 10 percentage points. Scores are uncalibrated.")
     with st.expander("10 practice signs", expanded=True):
         st.write(", ".join(map(display_word, STARTER)))
     st.markdown("[Pretrained model and source](https://huggingface.co/sign/kaggle-asl-signs-1st-place)")
@@ -94,7 +99,7 @@ else:
     with preview_col:
         image_slot = st.empty()
         st.write("Upload a clip of one sign. Pick the time where the sign begins; the model uses the next "
-                 "30 frames (about 1–1.2 seconds at 25–30 FPS).")
+                 "2.4 seconds, sampling up to 30 frames.")
         upload = st.file_uploader("Video (up to 25 MB)", type=["mp4", "webm", "mov"])
         start = st.number_input("Sign start time in seconds", min_value=0.0, max_value=60.0,
                                 value=0.0, step=0.1)
@@ -135,7 +140,7 @@ with st.expander("Watch a sign demonstration"):
     url = "https://www.youtube.com/watch?v=" + video_ids[example]
     start_time = 304 if example == "food" else 0
     source = "Learn How to Sign" if example == "food" else "Signs / ASL University"
-    st.video(url, start_time=start_time)
+    st.video(url, start_time=start_time, width=320)
     st.caption(f"{source} · [Watch {display_word(example)} on YouTube]({url}&t={start_time}s)")
 
 st.caption("Model: Kaggle ASL Signs, 250 classes, revision d831c2f. "

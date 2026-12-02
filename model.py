@@ -46,25 +46,38 @@ class Predictor:
         points = np.asarray(sequence, dtype=np.float32)
         if points.ndim != 3 or points.shape[1:] != (543, 3) or len(points) < 2:
             raise ValueError("Expected a sequence of Holistic landmark frames.")
+        hands = np.concatenate((points[:, 468:489, 0], points[:, 522:543, 0]), axis=1)
+        visible = np.flatnonzero(np.isfinite(hands).any(axis=1))
+        if len(visible) < 8:
+            raise ValueError("Too few frames show a hand. Keep your hands in view throughout the sign.")
+        points = points[visible[0]:visible[-1] + 1]
+        # Compare the full gesture with crops that tolerate an early or late start.
+        trim = max(1, len(points) // 5)
+        windows = (points, points[trim:], points[:-trim])
+        predictions = []
         with self.lock:
-            logits = self.runner(inputs=points)["outputs"].reshape(250)
-        if not np.isfinite(logits).all():
-            raise ValueError("Tracking could not produce a usable prediction. Try again with your face and hands visible.")
-        weights = np.exp(logits - logits.max())
-        scores = weights / weights.sum()
-        return [{"word": self.labels[i], "score": float(scores[i])}
+            for window in windows:
+                logits = self.runner(inputs=window)["outputs"].reshape(250)
+                if not np.isfinite(logits).all():
+                    raise ValueError("Tracking could not produce a usable prediction. Try again.")
+                weights = np.exp(logits - logits.max())
+                predictions.append(weights / weights.sum())
+        scores = np.average(predictions, axis=0, weights=(2, 1, 1))
+        winners = np.argmax(predictions, axis=1)
+        return [{"word": self.labels[i], "score": float(scores[i]),
+                 "votes": int(np.count_nonzero(winners == i))}
                 for i in np.argsort(scores)[-5:][::-1]]
 
 
 def required_score(base, tracking):
     """Increase the acceptance threshold as landmark coverage drops."""
-    return min(1.0, base + 0.30 * (1.0 - tracking))
+    return min(1.0, base + 0.20 * (1.0 - tracking))
 
 
 def decide(ranked, threshold, margin):
     if len(ranked) >= 2:
         best, second = ranked[:2]
-        if (best["word"] in STARTER and best["score"] >= threshold
+        if (best.get("votes", 3) >= 2 and best["word"] in STARTER and best["score"] >= threshold
                 and best["score"] - second["score"] >= margin):
             return display_word(best["word"])
     return "Not recognized"
