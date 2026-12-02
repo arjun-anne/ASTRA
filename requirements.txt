@@ -1,6 +1,7 @@
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.5.1+cpu; platform_system == "Linux"
-torch==2.5.1; platform_system != "Linux"
+# Deploy with Python 3.11: Community Cloud > Advanced settings > Python version.
+# Changing an existing app's Python version requires deleting and redeploying it.
+tensorflow-cpu==2.16.2; platform_system == "Linux"
+tensorflow==2.16.2; platform_system != "Linux"
 streamlit==1.50.0
 streamlit-webrtc==0.63.1
 mediapipe==0.10.13

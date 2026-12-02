@@ -33,7 +33,7 @@ def extract_clip(path, start_seconds=0.0, flip=False):
             raise ValueError("Cannot decode video. Try an MP4 recording.")
         cap.set(cv2.CAP_PROP_POS_MSEC, start_seconds * 1000)
         with make_tracker() as tracker:
-            # First 30 consecutive frames after the chosen start match training.
+            # Use the same capture length as the webcam path.
             while len(sequence) < FRAMES:
                 ok, frame = cap.read()
                 if not ok:
