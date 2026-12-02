@@ -2,7 +2,7 @@
 Sign one word per capture: hello, bye, yes, no, please, thank you, water, drink, hungry or food. The pretrained classifier ranks all 250 classes. The app accepts its first choice only when it belongs to this list and passes both score thresholds. Scores are uncalibrated. Decide and accident are outside the vocabulary.
 
 ## Run
-Use Python 3.11, install requirements.txt, and run `streamlit run streamlit_app.py`. For Streamlit Community Cloud, extract the GitHub ZIP at the repository root and select streamlit_app.py and Python 3.11. The model is bundled and runs on the server CPU. Webcam streams may need TURN credentials in Streamlit Secrets (TURN_URL, TURN_USERNAME, TURN_CREDENTIAL). Upload video also works without a relay.
+Use Python 3.11, install requirements.txt, and run `streamlit run streamlit_app.py`. For Streamlit Community Cloud, extract the GitHub ZIP at the repository root and select streamlit_app.py and Python 3.11. The model is bundled and runs on the server CPU. Webcam captures use the existing Streamlit connection. Open the HTTPS app directly and allow browser camera access. Each capture sends 30 frames for recognition. No STUN or TURN settings are required.
 
 Start the webcam, click Capture one sign, and sign after the countdown. Keep your upper body and hands visible. For uploads, choose the time where the sign starts. Both modes process up to 30 frames. The graph consumes 543 xyz landmarks per frame in face, left hand, pose, right hand order, with NaNs for missing points.
 

@@ -1,3 +1,8 @@
+import base64
+from io import BytesIO
+
+import numpy as np
+from PIL import Image
 import cv2
 import mediapipe as mp
 
@@ -48,3 +53,24 @@ def extract_clip(path, start_seconds=0.0, flip=False):
     if tracked / len(sequence) < 0.5:
         raise ValueError("Tracking failed: show your upper body and hands in good lighting.")
     return sequence, preview, tracked / len(sequence)
+
+def extract_webcam(frames, flip=False):
+    if not isinstance(frames, list) or len(frames) != FRAMES:
+        raise ValueError("Incomplete capture. Please capture the sign again.")
+    sequence, tracked = [], 0
+    with make_tracker() as tracker:
+        for encoded in frames:
+            if not isinstance(encoded, str) or len(encoded) > 800_000:
+                raise ValueError("Invalid camera frame.")
+            data = base64.b64decode(encoded, validate=True)
+            with Image.open(BytesIO(data)) as image:
+                if image.format != "JPEG" or max(image.size) > 640:
+                    raise ValueError("Invalid camera frame.")
+                frame = cv2.cvtColor(np.array(image.convert("RGB")), cv2.COLOR_RGB2BGR)
+            vector, preview, valid = process_frame(tracker, frame, flip)
+            sequence.append(vector)
+            tracked += int(valid)
+    quality = tracked / len(sequence)
+    if quality < 0.5:
+        raise ValueError("Tracking failed: show your upper body and hands in good lighting.")
+    return sequence, preview, quality

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Record an ASL sign</title>
+<style>
+body{margin:0;font:16px system-ui;color:var(--fg,#222)}
+video{display:block;width:100%;max-height:300px;background:#181818;transform:scaleX(-1);border-radius:8px}
+video[hidden]{display:none}button{padding:8px 14px;margin:6px 4px 0 0;border-radius:6px;cursor:pointer}
+p{margin:8px 0}
+</style>
+<video id="preview" autoplay muted playsinline hidden></video>
+<button id="start">Start camera</button><button id="capture" disabled>Capture one sign</button>
+<button id="stop" disabled>Stop camera</button><p id="status" role="status" aria-live="polite"></p>
+<script>
+const el = id => document.getElementById(id);
+const preview = el("preview"), start = el("start"), capture = el("capture"), stop = el("stop");
+const send = (type, fields={}) => parent.postMessage({isStreamlitMessage:true,type:"streamlit:"+type,...fields},"*");
+let stream, version=0;
+const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
+function closeCamera(){
+  version++;
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  stream=null; preview.srcObject=null; preview.hidden=true;
+  start.disabled=false; capture.disabled=true; stop.disabled=true;
+}
+start.onclick=async()=>{
+  start.disabled=true;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480}},audio:false});
+    preview.srcObject=stream; preview.hidden=false; await preview.play();
+    capture.disabled=false; stop.disabled=false;
+    el("status").textContent="Ready. Keep your upper body and hands in view.";
+  }catch(e){closeCamera();el("status").textContent="Camera unavailable. Open the app directly, allow camera access, or choose Upload video.";}
+};
+stop.onclick=()=>{closeCamera();el("status").textContent="Camera stopped.";};
+capture.onclick=async()=>{
+  capture.disabled=true;
+  const current=version;
+  try{
+    el("status").textContent="Get ready…"; await delay(1500);
+    if(current!==version)return;
+    const canvas=document.createElement("canvas");
+    const scale=Math.min(1,640/Math.max(preview.videoWidth,preview.videoHeight));
+    canvas.width=Math.round(preview.videoWidth*scale); canvas.height=Math.round(preview.videoHeight*scale);
+    const ctx=canvas.getContext("2d"), frames=[];
+    el("status").textContent="Sign now.";
+    for(let i=0;i<30;i++){
+      if(current!==version)return;
+      ctx.drawImage(preview,0,0,canvas.width,canvas.height);
+      frames.push(canvas.toDataURL("image/jpeg",0.72).split(",")[1]);
+      if(i<29)await delay(45);
+    }
+    send("setComponentValue",{dataType:"json",value:{id:crypto.randomUUID(),frames}});
+    el("status").textContent="Capture sent. Your result appears below.";
+  }catch(e){el("status").textContent="Capture failed. Try again or choose Upload video.";}
+  finally{if(current===version)capture.disabled=false;}
+};
+addEventListener("pagehide",closeCamera);
+addEventListener("message",e=>{
+  if(e.source===parent && e.data.type==="streamlit:render"){
+    document.body.style.setProperty("--fg",e.data.theme?.textColor || "#222");
+    send("setFrameHeight",{height:document.body.scrollHeight+6});
+  }
+});
+new ResizeObserver(()=>send("setFrameHeight",{height:document.body.offsetHeight+6})).observe(document.body);
+send("componentReady",{apiVersion:1});
+</script></html>

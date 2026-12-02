@@ -2,12 +2,10 @@ from pathlib import Path
 import tempfile
 
 import streamlit as st
-from streamlit.errors import StreamlitSecretNotFoundError
-from streamlit_webrtc import WebRtcMode, webrtc_streamer
+from streamlit.components.v1 import declare_component
 
-from camera import SignCamera
 from model import Predictor, decide, STARTER, display_word
-from vision import extract_clip
+from vision import extract_clip, extract_webcam
 
 st.set_page_config(page_title="ASL word recognizer", page_icon="👋", layout="centered")
 
@@ -17,18 +15,7 @@ def load_predictor():
     return Predictor()
 
 
-def ice_config():
-    # Optional TURN credentials are supplied via Streamlit Secrets, not source code.
-    servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
-    try:
-        turn_url = st.secrets.get("TURN_URL")
-    except StreamlitSecretNotFoundError:
-        turn_url = None
-    if turn_url:
-        servers.append({"urls": [turn_url],
-                        "username": st.secrets["TURN_USERNAME"],
-                        "credential": st.secrets["TURN_CREDENTIAL"]})
-    return {"iceServers": servers}
+webcam = declare_component("sign_webcam", path=str(Path(__file__).parent / "webcam"))
 
 
 def render_result(ranked, threshold, margin, capture_id, speak):
@@ -88,31 +75,26 @@ if mode == "Webcam":
              "There is a 1.5-second countdown, followed by 30 processed frames.")
     flip = st.checkbox("Flip camera pixels before recognition", value=False,
                        help="Use this if your source video is mirrored.")
-    ctx = webrtc_streamer(
-        key="asl-camera", mode=WebRtcMode.SENDRECV,
-        rtc_configuration=ice_config(),
-        media_stream_constraints={"video": {"width": {"ideal": 640},
-                                             "height": {"ideal": 480},
-                                             "frameRate": {"ideal": 25, "max": 25}},
-                                  "audio": False},
-        video_processor_factory=lambda: SignCamera(predictor),
-        async_processing=False,
-    )
-    if st.button("Capture one sign", type="primary", disabled=not ctx.state.playing):
-        if ctx.video_processor:
-            ctx.video_processor.capture(flip)
-            st.session_state.capture_id = st.session_state.get("capture_id", 0) + 1
-
-    @st.fragment(run_every=0.5)
-    def live_result():
-        if ctx.video_processor:
-            status, ranked, count = ctx.video_processor.snapshot()
-            st.info(status)
-            st.progress(min(count / 30, 1.0))
-            render_result(ranked, threshold, margin, st.session_state.get("capture_id", 0), speak)
-    live_result()
-    st.caption("If the camera stays at Connecting, try Upload video. Hosted WebRTC may need a TURN relay; "
-               "see README for configuration. Streaming frames are sent to the app server.")
+    clip = webcam(key="asl-camera", default=None)
+    if clip:
+        capture_id = clip["id"]
+        if st.session_state.get("webcam_id") != capture_id:
+            st.session_state.webcam_id = capture_id
+            st.session_state.pop("webcam_result", None)
+            st.session_state.pop("webcam_error", None)
+            with st.spinner("Tracking hands and recognizing sign…"):
+                try:
+                    sequence, preview, quality = extract_webcam(clip["frames"], flip)
+                    st.session_state.webcam_result = (predictor.predict(sequence), preview, quality)
+                except Exception as exc:
+                    st.session_state.webcam_error = str(exc)
+        if "webcam_error" in st.session_state:
+            st.warning(st.session_state.webcam_error)
+        elif "webcam_result" in st.session_state:
+            ranked, preview, quality = st.session_state.webcam_result
+            render_result(ranked, threshold, margin, capture_id, speak)
+            st.image(preview, channels="BGR", caption=f"Tracking preview ({quality:.0%} of frames tracked)")
+    st.caption("Only captured frames are sent to the app. If camera access is blocked, choose Upload video.")
 else:
     st.write("Upload a clip of one sign. Pick the time where the sign begins; the model uses the next "
              "30 frames (about 1–1.2 seconds at 25–30 FPS).")
