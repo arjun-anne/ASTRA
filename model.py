@@ -6,7 +6,8 @@ from threading import Lock
 
 import numpy as np
 
-FRAMES = 30
+FRAMES = 50
+CAPTURE_SECONDS = 4
 ASSETS = Path(__file__).resolve().parent / "models"
 STARTER = ("hello", "bye", "yes", "no", "please", "thankyou", "water", "drink", "hungry", "food")
 
@@ -67,11 +68,6 @@ class Predictor:
         return [{"word": self.labels[i], "score": float(scores[i]),
                  "votes": int(np.count_nonzero(winners == i))}
                 for i in np.argsort(scores)[-5:][::-1]]
-
-
-def required_score(base, tracking):
-    """Increase the acceptance threshold as landmark coverage drops."""
-    return min(1.0, base + 0.20 * (1.0 - tracking))
 
 
 def decide(ranked, threshold, margin):

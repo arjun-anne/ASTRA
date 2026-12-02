@@ -4,7 +4,7 @@ import tempfile
 import streamlit as st
 from streamlit.components.v1 import declare_component
 
-from model import Predictor, decide, STARTER, display_word, required_score
+from model import Predictor, decide, STARTER, display_word, FRAMES, CAPTURE_SECONDS
 from vision import extract_clip, extract_webcam
 
 st.set_page_config(page_title="ASL word recognizer", page_icon="👋", layout="wide")
@@ -21,7 +21,6 @@ webcam = declare_component("sign_webcam", path=str(Path(__file__).parent / "webc
 def render_result(ranked, threshold, margin, capture_id, speak, quality):
     if not ranked:
         return
-    threshold = required_score(threshold, quality)
     word = decide(ranked, threshold, margin)
     if word == "Not recognized":
         if ranked[0]["word"] not in STARTER:
@@ -57,9 +56,9 @@ with st.spinner("Loading pretrained model…"):
 with st.sidebar:
     st.header("Recognition settings")
     speak = st.toggle("Read recognized signs aloud", value=True)
-    threshold = st.slider("Minimum score with full tracking", 0.0, 1.0, 0.45, 0.05)
+    threshold = st.slider("Minimum model score", 0.0, 1.0, 0.45, 0.05)
     margin = st.slider("Minimum gap between first and second choice", 0.0, 0.9, 0.15, 0.05)
-    st.caption("Partial tracking raises the required score by up to 10 percentage points. Scores are uncalibrated.")
+    st.caption("At least half the frames must show a hand and upper body. Scores are uncalibrated.")
     with st.expander("10 practice signs", expanded=True):
         st.write(", ".join(map(display_word, STARTER)))
     st.markdown("[Pretrained model and source](https://huggingface.co/sign/kaggle-asl-signs-1st-place)")
@@ -70,7 +69,7 @@ preview_col.subheader("Preview")
 result_col.subheader("Recognition result")
 if mode == "Webcam":
     with preview_col:
-        clip = webcam(key="asl-camera", default=None)
+        clip = webcam(key="asl-camera", default=None, seconds=CAPTURE_SECONDS, frames=FRAMES)
         st.caption("Click Capture one sign, then sign after the countdown.")
         flip = st.checkbox("Flip camera pixels before recognition", value=False)
     with result_col:
@@ -99,7 +98,7 @@ else:
     with preview_col:
         image_slot = st.empty()
         st.write("Upload a clip of one sign. Pick the time where the sign begins; the model uses the next "
-                 "2.4 seconds, sampling up to 30 frames.")
+                 "4 seconds, sampling up to 50 frames.")
         upload = st.file_uploader("Video (up to 25 MB)", type=["mp4", "webm", "mov"])
         start = st.number_input("Sign start time in seconds", min_value=0.0, max_value=60.0,
                                 value=0.0, step=0.1)

@@ -6,7 +6,10 @@ from PIL import Image
 import cv2
 import mediapipe as mp
 
-from model import keypoints, FRAMES
+from model import keypoints, FRAMES, CAPTURE_SECONDS
+
+
+SHADOW_LUT = np.rint(255 * (np.arange(256) / 255) ** 0.8).astype(np.uint8)
 
 
 def make_tracker():
@@ -21,7 +24,10 @@ def process_frame(tracker, bgr, flip=False):
     h, w = bgr.shape[:2]
     if w > 640:
         bgr = cv2.resize(bgr, (640, round(h * 640 / w)))
-    results = tracker.process(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    if cv2.cvtColor(rgb[::8, ::8], cv2.COLOR_RGB2GRAY).mean() < 65:
+        rgb = cv2.LUT(rgb, SHADOW_LUT)
+    results = tracker.process(rgb)
     has_pose = results.pose_landmarks is not None
     has_hand = results.left_hand_landmarks is not None or results.right_hand_landmarks is not None
     for group in [results.left_hand_landmarks, results.right_hand_landmarks]:
@@ -41,9 +47,9 @@ def extract_clip(path, start_seconds=0.0, flip=False):
             fps = cap.get(cv2.CAP_PROP_FPS)
             if not np.isfinite(fps) or fps <= 0:
                 fps = 25
-            stride = max(1.0, fps * 2.4 / FRAMES)
+            stride = max(1.0, fps * CAPTURE_SECONDS / FRAMES)
             frame_index = 0
-            while len(sequence) < FRAMES and frame_index < np.ceil(fps * 2.4):
+            while len(sequence) < FRAMES and frame_index < np.ceil(fps * CAPTURE_SECONDS):
                 ok, frame = cap.read()
                 if not ok:
                     break

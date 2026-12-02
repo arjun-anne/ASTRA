@@ -13,7 +13,7 @@ p{margin:8px 0}
 const el = id => document.getElementById(id);
 const preview = el("preview"), start = el("start"), capture = el("capture"), stop = el("stop");
 const send = (type, fields={}) => parent.postMessage({isStreamlitMessage:true,type:"streamlit:"+type,...fields},"*");
-let stream, version=0;
+let stream, version=0, captureSeconds, frameCount;
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
 function closeCamera(){
   version++;
@@ -41,13 +41,16 @@ capture.onclick=async()=>{
     const scale=Math.min(1,640/Math.max(preview.videoWidth,preview.videoHeight));
     canvas.width=Math.round(preview.videoWidth*scale); canvas.height=Math.round(preview.videoHeight*scale);
     const ctx=canvas.getContext("2d"), frames=[];
-    el("status").textContent="Sign now. Perform the sign once.";
-    for(let i=0;i<30;i++){
+    el("status").textContent="Sign now. Perform the sign once in four seconds.";
+    const started=performance.now(), duration=captureSeconds*1000;
+    for(let i=0;i<frameCount;i++){
+      await delay(Math.max(0,started+i*duration/frameCount-performance.now()));
       if(current!==version)return;
       ctx.drawImage(preview,0,0,canvas.width,canvas.height);
       frames.push(canvas.toDataURL("image/jpeg",0.72).split(",")[1]);
-      if(i<29)await delay(80);
     }
+    await delay(Math.max(0,started+duration-performance.now()));
+    if(current!==version)return;
     send("setComponentValue",{dataType:"json",value:{id:crypto.randomUUID(),frames}});
     el("status").textContent="Capture sent. Check the recognition result.";
   }catch(e){el("status").textContent="Capture failed. Try again or choose Upload video.";}
@@ -56,6 +59,7 @@ capture.onclick=async()=>{
 addEventListener("pagehide",closeCamera);
 addEventListener("message",e=>{
   if(e.source===parent && e.data.type==="streamlit:render"){
+    captureSeconds=e.data.args.seconds; frameCount=e.data.args.frames;
     document.body.style.setProperty("--fg",e.data.theme?.textColor || "#222");
     send("setFrameHeight",{height:document.body.scrollHeight+6});
   }
