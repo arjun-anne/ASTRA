@@ -1,5 +1,5 @@
 # Everyday ASL practice
-Sign one word per capture: hello, bye, yes, no, please, thank you, water, drink, hungry or food. The pretrained classifier ranks all 250 classes. The app accepts its first choice only when it belongs to this list and passes both score thresholds. Scores are uncalibrated. Decide and accident are outside the vocabulary.
+Sign one word per capture: hello, bye, yes, no, please, thank you, water, drink, hungry or food. The pretrained classifier ranks all 250 classes. The app accepts its first choice only when it belongs to this list and passes both score thresholds. The default minimum score is 70% with full tracking, 77.5% with 75% of frames tracked and 85% with half tracked. Below half, capture is rejected. These thresholds are heuristic. Scores are uncalibrated. Decide and accident are outside the vocabulary.
 
 ## Run
 Use Python 3.11, install requirements.txt, and run `streamlit run streamlit_app.py`. For Streamlit Community Cloud, extract the GitHub ZIP at the repository root and select streamlit_app.py and Python 3.11. The model is bundled and runs on the server CPU. Webcam captures use the existing Streamlit connection. Open the HTTPS app directly and allow browser camera access. Each capture sends 30 frames for recognition. No STUN or TURN settings are required.

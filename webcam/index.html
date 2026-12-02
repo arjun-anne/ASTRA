@@ -49,7 +49,7 @@ capture.onclick=async()=>{
       if(i<29)await delay(45);
     }
     send("setComponentValue",{dataType:"json",value:{id:crypto.randomUUID(),frames}});
-    el("status").textContent="Capture sent. Your result appears below.";
+    el("status").textContent="Capture sent. Check the recognition result.";
   }catch(e){el("status").textContent="Capture failed. Try again or choose Upload video.";}
   finally{if(current===version)capture.disabled=false;}
 };

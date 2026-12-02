@@ -56,6 +56,11 @@ class Predictor:
                 for i in np.argsort(scores)[-5:][::-1]]
 
 
+def required_score(base, tracking):
+    """Increase the acceptance threshold as landmark coverage drops."""
+    return min(1.0, base + 0.30 * (1.0 - tracking))
+
+
 def decide(ranked, threshold, margin):
     if len(ranked) >= 2:
         best, second = ranked[:2]
